@@ -147,10 +147,11 @@ const PROJ_OUT = join(ROOT, 'public', 'projects.json');
 // The one-line descs, in the site's voice. GitHub's repo description is the
 // fallback for anything not named here.
 const PROJECT_DESC = {
-  'video-dancer': 'Desktop AI video generation creative suite.',
-  'koan-ansi': 'Small ANSI art generator. Image and video in, BBS art out.',
+  'VIDEO-DANCER': 'Desktop AI video generation creative suite.',
+  'KOAN-ANSI': 'Small ANSI art generator. Image and video in, BBS art out.',
   'KOAN-IMG': 'AI image curation tool. Search your own archive by meaning.',
-  'sprite-dancer-app': 'AI sprite generator. One character in, a full moveset out.',
+  'SPRITE-DANCER': 'AI sprite generator. One character in, a full moveset out.',
+  'ghidorah': 'Multi-model, multi-headed harness built on Hermes. Designed to make apps.',
 };
 
 async function buildProjects() {

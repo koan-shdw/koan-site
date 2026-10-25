@@ -1338,6 +1338,7 @@ main {
 .mini-name {
   font: 700 13px var(--mono);
   letter-spacing: 0.06em;
+  text-transform: uppercase; /* repo names come in either case (ghidorah); the grid reads in capitals */
   color: var(--txt-hi);
 }
 
