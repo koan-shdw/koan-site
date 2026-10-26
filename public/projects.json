@@ -1,13 +1,13 @@
 {
- "generated": "2026-10-26T06:20:22.029Z",
+ "generated": "2026-10-26T14:20:42.414Z",
  "projects": [
   {
    "id": "VIDEO-DANCER",
    "name": "VIDEO-DANCER",
    "desc": "Desktop AI video generation creative suite.",
    "url": "https://www.shdw.work",
-   "tag": "v0.32.0",
-   "date": "2026-10-26T05:23:12Z",
+   "tag": "v0.33.0",
+   "date": "2026-10-26T09:31:05Z",
    "img": "media/tools/VIDEO-DANCER.png"
   },
   {
