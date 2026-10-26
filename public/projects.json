@@ -1,6 +1,15 @@
 {
- "generated": "2026-10-25T13:15:26.623Z",
+ "generated": "2026-10-26T06:20:22.029Z",
  "projects": [
+  {
+   "id": "VIDEO-DANCER",
+   "name": "VIDEO-DANCER",
+   "desc": "Desktop AI video generation creative suite.",
+   "url": "https://www.shdw.work",
+   "tag": "v0.32.0",
+   "date": "2026-10-26T05:23:12Z",
+   "img": "media/tools/VIDEO-DANCER.png"
+  },
   {
    "id": "ghidorah",
    "name": "ghidorah",
@@ -18,15 +27,6 @@
    "tag": "v0.3.0",
    "date": "2026-10-22T07:33:13Z",
    "img": "media/tools/SPRITE-DANCER.png"
-  },
-  {
-   "id": "VIDEO-DANCER",
-   "name": "VIDEO-DANCER",
-   "desc": "Desktop AI video generation creative suite.",
-   "url": "https://www.shdw.work",
-   "tag": "v0.31.0",
-   "date": "2026-10-22T05:42:32Z",
-   "img": "media/tools/VIDEO-DANCER.png"
   },
   {
    "id": "KOAN-ANSI",
