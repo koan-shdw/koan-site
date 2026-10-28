@@ -1,13 +1,13 @@
 {
- "generated": "2026-10-27T19:27:10.377Z",
+ "generated": "2026-10-28T05:50:24.355Z",
  "projects": [
   {
    "id": "ghidorah",
    "name": "ghidorah",
    "desc": "Multi-model, multi-headed harness built on Hermes. Designed to make apps.",
    "url": "https://www.shdw.work/Ghidorah",
-   "tag": "v0.1.34",
-   "date": "2026-10-27T17:19:01Z",
+   "tag": "v0.1.35",
+   "date": "2026-10-28T05:48:40Z",
    "img": "media/tools/ghidorah.png"
   },
   {
