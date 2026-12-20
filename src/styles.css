@@ -590,49 +590,6 @@ a {
   border-radius: 6px;
 }
 
-.pills {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.pill {
-  font: 400 11px var(--mono);
-  color: var(--muted);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 4px 10px;
-  min-height: 24px;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
-}
-
-.pill:hover {
-  border-color: var(--line2);
-  color: var(--txt);
-}
-
-.pill.on {
-  background: var(--panel2);
-  border-color: var(--line2);
-  color: var(--txt-hi);
-}
-
-/* dashed = not-yet-real: source exists, no posts yet */
-.pill.dim {
-  color: var(--dim);
-  border-style: dashed;
-}
-
-.pill-n {
-  font-size: 10px;
-  color: var(--dim);
-  margin-left: 5px;
-}
-
-.pill.on .pill-n {
-  color: var(--muted);
-}
-
 .modes {
   display: flex;
   margin-left: auto;
@@ -1239,6 +1196,16 @@ main {
   background: var(--title-glass);
 }
 
+/* source citations inside a turn: quiet, underlined */
+.turn-link {
+  color: var(--muted);
+  text-underline-offset: 2px;
+}
+
+.turn-link:hover {
+  color: var(--txt);
+}
+
 /* feed mode reads long-form: slightly larger type */
 .convo-post {
   margin-top: 8px;
@@ -1523,20 +1490,9 @@ main {
   .lanes {
     grid-template-columns: 1fr;
   }
-  .modes {
-    display: none; /* mobile is always the single feed (spec §4) */
-  }
-  /* pills scroll sideways instead of clipping */
-  .pills {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    max-width: 100%;
-    scrollbar-width: none;
-  }
-  .pills::-webkit-scrollbar {
+  /* mobile is always the single feed (spec §4): the bar only held the view
+     modes, so it goes with them */
+  .feed-bar {
     display: none;
-  }
-  .pill {
-    flex: 0 0 auto;
   }
 }

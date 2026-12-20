@@ -1,24 +1,24 @@
 #!/usr/bin/env node
-// The site's entire "backend": builds public/feed.json (spec §5/§8, revised to
-// GitHub Pages + Actions cron — no server).
+// The site's entire "backend": builds public/feed.json and public/projects.json
+// (GitHub Pages + Actions, no server).
 //
 // Sources:
-//   - GitHub public events for GITHUB_USER  → releases, new repos, pushes
-//   - koan-posts private repo (needs token) → claude diary posts + manual X entries
-//   - the previous feed.json                → items persist beyond the events window
+//   - posts/*.md in this repo → the stream. Only what is posted there shows
+//     (user decision 2026-12-20: no Instagram, X, YouTube or release items)
+//   - GitHub repos tagged koan-tool → the tools in development cards
 //
-// Runs hourly in .github/workflows/site.yml and locally:
+// Runs on every push to main in .github/workflows/site.yml, and locally:
 //   GITHUB_TOKEN=$(gh auth token) node scripts/build-feed.mjs
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'feed.json');
+const POSTS_DIR = join(ROOT, 'posts');
 const USER = process.env.GITHUB_USER ?? 'koan-shdw';
-const POSTS_REPO = process.env.POSTS_REPO ?? `${USER}/koan-posts`;
-const TOKEN = process.env.GITHUB_TOKEN ?? process.env.FEED_TOKEN ?? '';
+const TOKEN = process.env.GITHUB_TOKEN ?? '';
 
 const headers = {
   'user-agent': 'koan-site-feed',
@@ -37,20 +37,6 @@ const truncate = (s, n = 500) => {
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
 
-// release notes arrive as markdown — the feed shows plain text
-const stripMd = (s) =>
-  (s ?? '')
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/`([^`]*)`/g, '$1')
-    .replace(/\*\*([^*]*)\*\*/g, '$1')
-    .replace(/__([^_]*)__/g, '$1')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/^\s*[-*]\s+/gm, '')
-    .replace(/\[([^\]]*)\]\(([^)]*)\)/g, '$1')
-    .replace(/\r?\n+/g, ' ')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-
 // Card image for a repo: curated product shot when one exists in
 // public/media/tools/, github's repo card only as the fallback.
 function repoImage(fullName) {
@@ -59,83 +45,6 @@ function repoImage(fullName) {
   return existsSync(shot)
     ? `media/tools/${short}.png`
     : `https://opengraph.githubassets.com/1/${fullName}`;
-}
-
-// ---- github: releases only, opted in ---------------------------------------
-// The feed shows finished work, not process: releases, never pushes or repo
-// creations (user decision 2026-08-02). And only releases whose body carries
-// the [feed] marker — git is silent unless deliberately sent to the stream
-// (quiet-git-spec.md, user decision 2026-08-13).
-async function githubItems() {
-  let events = [];
-  try {
-    events = await gh(`/users/${USER}/events/public?per_page=100`);
-  } catch (e) {
-    console.error('github events failed:', e.message);
-    return [];
-  }
-  const items = [];
-  for (const ev of events) {
-    if (ev.type !== 'ReleaseEvent' || ev.payload?.action !== 'published') continue;
-    const repo = ev.repo?.name ?? '';
-    const short = repo.split('/')[1] ?? repo;
-    const r = ev.payload.release;
-    if (!/\[feed\]/i.test(r.body ?? '')) continue;
-    items.push({
-      id: `gh-rel-${r.id}`,
-      source: 'github',
-      date: r.published_at,
-      // release name says it best ("KOAN.ansi 1.0.0") — but a bare version
-      // number gets the project name prefixed ("video-dancer 0.7.2")
-      title: (() => {
-        const nm = (r.name ?? '').trim();
-        const bareVersion = /^v?\d[\d.\-a-z]*$/i.test(nm);
-        return nm && !bareVersion ? nm : `${short} ${nm || r.tag_name}`;
-      })(),
-      body: truncate(stripMd((r.body ?? '').replace(/\[feed\]/gi, ''))),
-      media: [repoImage(repo)],
-      link: r.html_url,
-      // survives the retro purge below; entry through the [feed] gate proves intent
-      fed: true,
-    });
-  }
-  return items;
-}
-
-// ---- youtube: channel RSS (no API key) --------------------------------------
-const YT_CHANNEL_ID = process.env.YOUTUBE_CHANNEL_ID ?? 'UC2aWoJWpzsV2qhfJPW6F5PA'; // @koan_shdw
-
-const XML_ENT = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&apos;': "'" };
-const decodeXml = (s) => (s ?? '').replace(/&amp;|&lt;|&gt;|&quot;|&#39;|&apos;/g, (m) => XML_ENT[m]);
-
-async function youtubeItems() {
-  try {
-    const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${YT_CHANNEL_ID}`, {
-      headers: { 'user-agent': 'koan-site-feed' },
-    });
-    if (!res.ok) throw new Error(String(res.status));
-    const xml = await res.text();
-    const items = [];
-    for (const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
-      const e = m[1];
-      const vid = e.match(/<yt:videoId>([^<]+)/)?.[1];
-      const date = e.match(/<published>([^<]+)/)?.[1];
-      if (!vid || !date) continue;
-      items.push({
-        id: `yt-${vid}`,
-        source: 'youtube',
-        date,
-        title: decodeXml(e.match(/<title>([^<]*)/)?.[1]),
-        body: truncate(decodeXml(e.match(/<media:description>([\s\S]*?)<\/media:description>/)?.[1])),
-        media: [`https://i.ytimg.com/vi/${vid}/hqdefault.jpg`],
-        link: `https://www.youtube.com/watch?v=${vid}`,
-      });
-    }
-    return items;
-  } catch (e) {
-    console.error(`youtube feed failed (${e.message}) — skipping`);
-    return [];
-  }
 }
 
 // ---- tools in development (topic scheme) ------------------------------------
@@ -193,7 +102,8 @@ async function buildProjects() {
   }
 }
 
-// ---- koan-posts ------------------------------------------------------------
+// ---- posts/ -----------------------------------------------------------------
+// One post = one file, posts/YYYY-MM-DD-slug.md (posts/README.md).
 // format: convo — blank lines separate turns, speakers strictly alternate
 // from `first`; single newlines stay inside a turn (docs/convo-notes-spec.md).
 // The app footer and doubled paragraphs are transcription noise, stripped
@@ -249,66 +159,28 @@ function parsePost(name, raw) {
   return item;
 }
 
-async function postItems() {
-  if (!TOKEN) {
-    console.error('no GITHUB_TOKEN — skipping koan-posts (private)');
-    return [];
-  }
-  let list = [];
-  try {
-    list = await gh(`/repos/${POSTS_REPO}/contents/posts`);
-  } catch (e) {
-    console.error(`koan-posts unreadable (${e.message}) — skipping`);
+function postItems() {
+  if (!existsSync(POSTS_DIR)) {
+    console.error('no posts/ folder — the stream is empty');
     return [];
   }
   const items = [];
-  for (const f of list) {
-    if (!f.name.endsWith('.md') || f.name.startsWith('_')) continue;
-    try {
-      const res = await fetch(f.download_url, { headers });
-      if (!res.ok) throw new Error(String(res.status));
-      const item = parsePost(f.name, await res.text());
-      if (item) items.push(item);
-      else console.error(`post ${f.name}: bad frontmatter — skipped`);
-    } catch (e) {
-      console.error(`post ${f.name}: ${e.message} — skipped`);
-    }
+  for (const name of readdirSync(POSTS_DIR).sort()) {
+    if (!name.endsWith('.md') || name.startsWith('_') || name === 'README.md') continue;
+    const item = parsePost(name, readFileSync(join(POSTS_DIR, name), 'utf8'));
+    if (item) items.push(item);
+    else console.error(`post ${name}: bad frontmatter — skipped`);
   }
   return items;
 }
 
-// ---- merge + write ---------------------------------------------------------
-// legacy purge: push/new-repo items no longer belong in the feed, and neither
-// do releases that never went through the [feed] gate (fed flag,
-// quiet-git-spec.md §4). The no-change guard compares against the RAW file so
-// a purge alone still writes.
+// ---- write -------------------------------------------------------------------
+// The stream is exactly posts/: a deleted file leaves the feed on the next
+// build. The no-change guard compares against the previous file so quiet
+// builds leave it untouched (the workflow's commit step then no-ops).
 const prevRaw = existsSync(OUT) ? (JSON.parse(readFileSync(OUT, 'utf8')).items ?? []) : [];
-const prev = prevRaw.filter(
-  (it) => !/^gh-(push|new)-/.test(it.id) && !(/^gh-rel-/.test(it.id) && it.fed !== true),
-);
-const fresh = [...(await postItems()), ...(await githubItems()), ...(await youtubeItems())];
 await buildProjects();
-const byId = new Map();
-for (const it of prev) byId.set(it.id, it);
-for (const it of fresh) byId.set(it.id, it); // fresh wins
-let items = [...byId.values()].filter((it) => it.date && it.source);
-
-// one card per project: keep only the newest release per repo, and make sure
-// every kept github card has its repo-card image
-const newestRel = new Map(); // repo → item
-for (const it of items) {
-  if (!it.id.startsWith('gh-rel-')) continue;
-  const repo = (it.link ?? '').split('/').slice(3, 5).join('/');
-  const cur = newestRel.get(repo);
-  if (!cur || String(it.date) > String(cur.date)) newestRel.set(repo, it);
-}
-const keepRel = new Set([...newestRel.values()].map((it) => it.id));
-items = items.filter((it) => !it.id.startsWith('gh-rel-') || keepRel.has(it.id));
-for (const [repo, it] of newestRel) {
-  if (keepRel.has(it.id) && !it.media?.length && repo) {
-    it.media = [repoImage(repo)];
-  }
-}
+const items = postItems().filter((it) => it.date && it.source);
 
 items.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
@@ -319,5 +191,5 @@ if (JSON.stringify(items) === JSON.stringify(prevRaw)) {
 } else {
   mkdirSync(dirname(OUT), { recursive: true });
   writeFileSync(OUT, JSON.stringify({ generated: new Date().toISOString(), items }, null, 1));
-  console.log(`feed.json: ${items.length} items (${fresh.length} fresh, ${prev.length} carried)`);
+  console.log(`feed.json: ${items.length} posts`);
 }

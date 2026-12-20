@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { FeedItem, FeedSource } from '../types';
 import { FeedCard } from './FeedCard';
 
 // Views (spec §4): desktop gets masonry / feed / columns behind a toggle;
-// mobile is always one column with the pills as filters. Same card everywhere.
+// mobile is always one column. Same card everywhere. No source filter pills:
+// the stream holds only the posts in posts/ (user decision 2026-12-20).
 
 type Mode = 'grid' | 'feed' | 'columns';
 
@@ -24,22 +25,12 @@ const MODES: { id: Mode; label: string; hint: string }[] = [
 export function Feed({ items }: { items: FeedItem[] }) {
   // grid always opens first (user decision 2026-08-02); the toggle is per-visit
   const [mode, setMode] = useState<Mode>('grid');
-  const [filter, setFilter] = useState<FeedSource | null>(null);
-
-  // Esc backs out one layer: an active filter clears first (bible grammar).
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFilter(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   const sorted = useMemo(
     () => [...items].sort((a, b) => b.date.localeCompare(a.date)),
     [items],
   );
-  const shown = filter ? sorted.filter((i) => i.source === filter) : sorted;
+  const shown = sorted;
 
   const counts = useMemo(() => {
     const c = {} as Record<FeedSource, number>;
@@ -54,38 +45,17 @@ export function Feed({ items }: { items: FeedItem[] }) {
 
   const lanes = useMemo(
     () =>
-      present.filter((s) => !filter || s.id === filter).map((s) => ({
+      present.map((s) => ({
         ...s,
         items: sorted.filter((i) => i.source === s.id),
       })),
-    [sorted, filter, present],
+    [sorted, present],
   );
 
   return (
     <section className="feed sec">
       <h2 className="sec-head">stream</h2>
       <div className="feed-bar">
-        <div className="pills" role="group" aria-label="filter by source">
-          <button
-            className={`pill ${filter === null ? 'on' : ''}`}
-            onClick={() => setFilter(null)}
-            title="everything"
-          >
-            all
-            {sorted.length > 0 && <span className="pill-n">{sorted.length}</span>}
-          </button>
-          {present.map((s) => (
-            <button
-              key={s.id}
-              className={`pill ${filter === s.id ? 'on' : ''}`}
-              onClick={() => setFilter((f) => (f === s.id ? null : s.id))}
-              title={filter === s.id ? 'back to all' : `only ${s.label}`}
-            >
-              {s.label}
-              {counts[s.id] > 0 && <span className="pill-n">{counts[s.id]}</span>}
-            </button>
-          ))}
-        </div>
         <div className="modes" role="group" aria-label="view mode">
           {MODES.map((m) => (
             <button

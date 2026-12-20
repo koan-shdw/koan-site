@@ -14,6 +14,27 @@ const SOURCE_NAME: Record<FeedItem['source'], string> = {
   claude: 'notes', // internal id stays 'claude' (feed.json contract); the reader sees notes
 };
 
+// Voice transcripts carry the app's source citations as markdown links,
+// [label](https://...). In a bubble they render as plain links; any other
+// text stays verbatim.
+const MD_LINK = /\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g;
+function withLinks(text: string) {
+  const out: React.ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(MD_LINK)) {
+    const at = m.index ?? 0;
+    if (at > last) out.push(text.slice(last, at));
+    out.push(
+      <a key={at} className="turn-link" href={m[2]} target="_blank" rel="noreferrer">
+        {m[1]}
+      </a>,
+    );
+    last = at + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
 // format: convo — the body is a transcript; position is the speaker,
 // koan left, claude right, no labels (docs/convo-notes-spec.md)
 function Bubbles({ turns }: { turns: ConvoTurn[] }) {
@@ -21,7 +42,7 @@ function Bubbles({ turns }: { turns: ConvoTurn[] }) {
     <div className="turns">
       {turns.map((t, i) => (
         <p key={i} className={`turn ${t.who}`}>
-          {t.text}
+          {withLinks(t.text)}
         </p>
       ))}
     </div>

@@ -12,7 +12,7 @@ import { FeedCard } from './components/FeedCard';
 import { ShareChip } from './components/ShareChip';
 import { AnsiDock } from './components/AnsiDock';
 import { SocialDock } from './components/SocialDock';
-import { MOCK_FEED, PROJECTS } from './mock/feed';
+import { PROJECTS } from './mock/feed';
 import { loadFeed, loadProjects } from './lib/loadFeed';
 import { useFocusZone } from './lib/useFocusZone';
 import type { FeedItem, SmallProject } from './types';
@@ -30,11 +30,12 @@ const drawLogo = () => FAVORITES[Math.floor(Math.random() * FAVORITES.length)];
 
 export default function App() {
   const [engine, setEngine] = useState<AnsiEngine | null>(null);
-  // mock renders instantly; the real feed swaps in when feed.json answers.
+  // the stream holds only the posts in posts/ (user decision 2026-12-20), so
+  // nothing renders in it until feed.json answers: no placeholder items.
   // feedLoaded gates the note page's not-found state: a shared link must show
   // loading, never "no such note", while the real feed is still in flight
   // (docs/note-share-pages-spec.md §6)
-  const [items, setItems] = useState<FeedItem[]>(MOCK_FEED);
+  const [items, setItems] = useState<FeedItem[]>([]);
   const [feedLoaded, setFeedLoaded] = useState(false);
   const [noteSlug, setNoteSlug] = useState<string | null>(parseNoteHash);
   // finished public repos (>=1 release) — section hidden until data exists
@@ -240,7 +241,7 @@ export default function App() {
             </>
           )}
           <div {...zone(3, 'zone-stream')}>
-            <Feed items={items} />
+            {feedLoaded && <Feed items={items} />}
           </div>
         </main>
           <footer className="foot">KOAN · 2026 · original ANSI art, own engine</footer>

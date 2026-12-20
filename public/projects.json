@@ -1,13 +1,13 @@
 {
- "generated": "2026-10-28T18:53:33.421Z",
+ "generated": "2026-12-20T08:38:09.162Z",
  "projects": [
   {
    "id": "ghidorah",
    "name": "ghidorah",
    "desc": "Multi-model, multi-headed harness built on Hermes. Designed to make apps.",
    "url": "https://www.shdw.work/Ghidorah",
-   "tag": "v0.1.37",
-   "date": "2026-10-28T13:38:16Z",
+   "tag": "v0.1.64",
+   "date": "2026-12-20T04:08:35Z",
    "img": "media/tools/ghidorah.png"
   },
   {
@@ -15,8 +15,8 @@
    "name": "VIDEO-DANCER",
    "desc": "Desktop AI video generation creative suite.",
    "url": "https://www.shdw.work",
-   "tag": "v0.35.0",
-   "date": "2026-10-27T16:10:38Z",
+   "tag": "v0.55.0",
+   "date": "2026-12-18T16:04:48Z",
    "img": "media/tools/VIDEO-DANCER.png"
   },
   {
@@ -24,8 +24,8 @@
    "name": "SPRITE-DANCER",
    "desc": "AI sprite generator. One character in, a full moveset out.",
    "url": "https://www.shdw.work",
-   "tag": "v0.3.0",
-   "date": "2026-10-22T07:33:13Z",
+   "tag": "v0.4.0",
+   "date": "2026-12-09T07:33:44Z",
    "img": "media/tools/SPRITE-DANCER.png"
   },
   {

@@ -1,13 +1,11 @@
-# koan-site: refresh feed + deploy to GitHub Pages.
-# One pipeline, three triggers: push to main, hourly cron, manual dispatch
-# (the "post that" flow hits workflow_dispatch for instant publish).
+# koan-site: build the feed from posts/ + deploy to GitHub Pages.
+# Two triggers: push to main (a new post file is a push) and manual dispatch.
+# No timer: nothing outside this repo feeds the stream (user decision 2026-12-20).
 name: site
 
 on:
   push:
     branches: [main]
-  schedule:
-    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -36,11 +34,11 @@ jobs:
         with:
           node-version: 22
 
-      # FEED_TOKEN (fine-grained PAT, read-only on koan-posts) unlocks the
-      # private posts repo; without it the feed still builds from public events.
+      # posts come from this checkout; the token only lifts the API rate limit
+      # for the tools cards (public repo data)
       - name: refresh feed
         env:
-          GITHUB_TOKEN: ${{ secrets.FEED_TOKEN || github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/build-feed.mjs
 
       - name: commit feed if changed
