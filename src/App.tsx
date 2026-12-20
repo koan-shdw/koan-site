@@ -8,18 +8,14 @@ import { LogoPicker } from './components/LogoPicker';
 import type { TdfRows } from './components/logo';
 import { ProjectCard } from './components/ProjectCard';
 import { Feed } from './components/Feed';
-import { FeedCard } from './components/FeedCard';
-import { ShareChip } from './components/ShareChip';
+import { Reader } from './components/Reader';
 import { AnsiDock } from './components/AnsiDock';
 import { SocialDock } from './components/SocialDock';
 import { PROJECTS } from './mock/feed';
 import { loadFeed, loadProjects } from './lib/loadFeed';
 import { useFocusZone } from './lib/useFocusZone';
+import { parseNoteHash, useReader } from './lib/useReader';
 import type { FeedItem, SmallProject } from './types';
-
-// #/note/<slug> — a note's own shareable page (docs/convo-notes-spec.md §9)
-const parseNoteHash = () =>
-  decodeURIComponent(window.location.hash.match(/^#\/note\/(.+)$/)?.[1] ?? '') || null;
 
 // the shortlist a fresh load draws from at random — user-curated, baked by
 // gen-logos.mjs (td renders included so the header skips the 1.9MB chunk)
@@ -32,12 +28,13 @@ export default function App() {
   const [engine, setEngine] = useState<AnsiEngine | null>(null);
   // the stream holds only the posts in posts/ (user decision 2026-12-20), so
   // nothing renders in it until feed.json answers: no placeholder items.
-  // feedLoaded gates the note page's not-found state: a shared link must show
+  // feedLoaded gates the reader's not-found state: a shared link must show
   // loading, never "no such note", while the real feed is still in flight
   // (docs/note-share-pages-spec.md §6)
   const [items, setItems] = useState<FeedItem[]>([]);
   const [feedLoaded, setFeedLoaded] = useState(false);
-  const [noteSlug, setNoteSlug] = useState<string | null>(parseNoteHash);
+  // #/note/<slug> opens the reader over the site (user decision 2026-12-20)
+  const { slug: noteSlug, stage, close: closeNote } = useReader();
   // finished public repos (>=1 release) — section hidden until data exists
   const [minis, setMinis] = useState<SmallProject[] | null>(null);
   const [minisOpen, setMinisOpen] = useState(() => localStorage.getItem('koan.minis') !== '0');
@@ -62,15 +59,6 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    const onHash = () => {
-      setNoteSlug(parseNoteHash());
-      window.scrollTo(0, 0);
-    };
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-
   const note = noteSlug
     ? items.find((i) => i.id === `post-${noteSlug}` || i.id === noteSlug) ?? null
     : null;
@@ -90,6 +78,7 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest?.('input, textarea, select')) return;
       if (e.key === 'Escape') {
+        if (parseNoteHash()) return; // the reader's Esc, not the egg's
         setGridOpen((open) => {
           if (!open) setEgg(false);
           return false;
@@ -146,42 +135,19 @@ export default function App() {
     },
   });
 
-  // a note's own page: same background, same identity, one note, full
-  if (noteSlug) {
-    return (
-      <>
-        <AnsiBackground arts={LIBRARY} onEngine={setEngine} />
-        <div className="site note-page">
-          <Header font={shownFont} tdf={tdf} />
-          <main className="note-main">
-            <div className="note-bar">
-              <a className="note-back" href="#/">
-                ← the stream
-              </a>
-              {note && <ShareChip slug={noteSlug} />}
-            </div>
-            {note ? (
-              <FeedCard item={note} full />
-            ) : feedLoaded ? (
-              <p className="empty">
-                no such note — <a href="#/">back to the stream</a>
-              </p>
-            ) : (
-              <p className="empty">loading…</p>
-            )}
-          </main>
-          <footer className="foot">KOAN · 2026 · original ANSI art, own engine</footer>
-        </div>
-      </>
-    );
-  }
+  // the reader takes the page: the site is out of the flow (stage read/back)
+  const reading = stage === 'read' || stage === 'back';
 
   return (
     <>
       <AnsiBackground arts={LIBRARY} onEngine={setEngine} />
       {/* assembly intro: .track's tail is the runway, .site pins inside it
-          while the sections glide into place (docs/focus-ui-spec.md §2) */}
-      <div className="track">
+          while the sections glide into place (docs/focus-ui-spec.md §2).
+          Reader stages fade it out, park it, and fade it back in place */}
+      <div
+        className={`track ${stage === 'out' ? 'out' : reading ? 'gone' : stage === 'in' ? 'in' : ''}`}
+        aria-hidden={reading || undefined}
+      >
         <div className="site">
           <main>
             <div {...zone(0)}>
@@ -247,11 +213,27 @@ export default function App() {
           <footer className="foot">KOAN · 2026 · original ANSI art, own engine</footer>
         </div>
       </div>
-      <AnsiDock
-        engine={engine}
-        logoChip={egg ? { name: chipName, onClick: () => setGridOpen((v) => !v) } : null}
-      />
-      <SocialDock />
+      {reading && noteSlug && (
+        <Reader
+          key={noteSlug}
+          item={note}
+          slug={noteSlug}
+          loaded={feedLoaded}
+          leaving={stage === 'back'}
+          onClose={closeNote}
+        />
+      )}
+      {/* the corner docks are stream furniture: not needed while reading
+          (bible components 6.1) */}
+      {!reading && (
+        <div className={`docks ${stage === 'out' ? 'out' : stage === 'in' ? 'in' : ''}`}>
+          <AnsiDock
+            engine={engine}
+            logoChip={egg ? { name: chipName, onClick: () => setGridOpen((v) => !v) } : null}
+          />
+          <SocialDock />
+        </div>
+      )}
       {gridOpen && (
         <LogoPicker current={logoFont} tdf={tdf} onPick={pickLogo} onHover={setPreviewFont} />
       )}

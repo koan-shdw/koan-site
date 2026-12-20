@@ -1098,44 +1098,232 @@ main {
   cursor: pointer;
 }
 
-/* ── note page (#/note/<slug> — a note's own shareable page) ────────── */
+/* ── the reader (#/note/<slug>, user decision 2026-12-20) ───────────────
+   A note opens as its own reading column over the art, never inside the
+   grid. The site fades out where it stands, is parked out of the flow
+   while you read (.gone keeps its layout, so the intro's measurements and
+   the scroll spot survive), and fades back in place. Two short steps
+   (bible motion 1.1). */
 
-.note-page main {
-  padding-top: 0;
+.track.out,
+.docks.out {
+  animation: k-fade-out 180ms ease-in forwards;
+  pointer-events: none;
 }
 
-.note-main {
+.track.gone {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.track.in,
+.docks.in {
+  animation: k-fade-in 240ms ease-out both;
+}
+
+@keyframes k-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes k-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes k-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* the reading column: the width the note page always had — bubbles at
+   15px stay well inside a comfortable line */
+.reader {
+  position: relative;
+  z-index: 1;
   max-width: 680px;
   margin: 0 auto;
+  padding: 0 16px 72px;
+  animation: k-rise 240ms ease-out both;
+  /* the language switch places the page itself; the browser's own scroll
+     anchoring would shift it a second time */
+  overflow-anchor: none;
 }
 
-.note-back {
-  display: inline-block;
-  font: 400 11px var(--mono);
-  letter-spacing: 0.16em;
+.reader.leaving {
+  animation: k-fade-out 160ms ease-in forwards;
+  pointer-events: none;
+}
+
+/* one glass strip that stays: the way back, the language, the link out.
+   Flush with the top edge, so no text shows above it. Its bottom edge
+   fills as you read */
+.reader-bar {
+  --read: 0;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: max(6px, env(safe-area-inset-top)) 8px 6px 12px;
+  margin-bottom: 12px;
+  background: var(--header);
+  border: 1px solid var(--line2);
+  border-top: none;
+  border-radius: 0 0 6px 6px;
+  backdrop-filter: blur(12px) saturate(1.1);
+}
+
+.reader-bar::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--txt);
+  transform: scaleX(var(--read));
+  transform-origin: left;
+}
+
+.reader-bar .lang {
+  margin-left: auto;
+}
+
+.reader-bar .lang-b,
+.reader-bar .share-chip {
+  font-size: 12px;
+  padding: 3px 8px;
+}
+
+.reader-bar .lang-b {
+  color: var(--muted);
+}
+
+.reader-bar .lang-b.on {
+  color: var(--txt-hi);
+  border-color: var(--line2);
+}
+
+/* no language switch: the share chip takes the right edge itself */
+.reader-bar > .reader-back + .share-chip {
+  margin-left: auto;
+}
+
+.reader-back {
+  font: 400 12px var(--mono);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
-  text-decoration: none;
-  margin-bottom: 12px;
+  padding: 4px 0;
+  transition: color 0.15s;
 }
 
-.note-back:hover {
+.reader-back:hover {
   color: var(--txt-hi);
 }
 
-/* back-link left, share chip right — one row above the note */
-.note-bar {
+.reader-card {
+  background: var(--panel);
+  border: 2px solid var(--line2);
+  border-radius: 6px;
+  padding: 20px 20px 24px;
+  backdrop-filter: blur(12px) saturate(1.1);
+}
+
+.reader-title {
+  font: 600 24px/1.25 var(--sans);
+  color: var(--txt-hi);
+  margin: 0;
+  text-wrap: balance;
+}
+
+.reader-title:focus {
+  outline: none;
+}
+
+.reader-meta {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 8px 0 18px;
+  font: 400 12px var(--mono);
+  color: var(--muted);
+}
+
+.reader .turns {
   gap: 8px;
-  margin-bottom: 12px;
+  margin-top: 0;
 }
 
-.note-bar .note-back {
-  margin-bottom: 0;
+.reader .turn {
+  font-size: 15px;
+  line-height: 1.65;
+  padding: 9px 12px;
+  max-width: 86%;
 }
 
-.note-bar,
+.reader-body p {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--body);
+  margin: 0 0 1em;
+  white-space: pre-line;
+}
+
+/* the end of the essay offers the way on */
+.reader-end {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.reader-end .reader-back {
+  padding: 10px 16px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--header);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track.out,
+  .track.in,
+  .docks.out,
+  .docks.in,
+  .reader,
+  .reader.leaving {
+    animation: none;
+  }
+}
+
+@media (max-width: 880px) {
+  .reader {
+    padding: 0 8px 56px;
+  }
+  .reader-bar {
+    margin: 0 -8px 10px;
+  }
+  .reader-card {
+    padding: 16px 12px 20px;
+  }
+  .reader-title {
+    font-size: 21px;
+  }
+  .reader .turn {
+    max-width: 90%;
+  }
+}
+
 .card-foot {
   --_chip-push: auto;
 }

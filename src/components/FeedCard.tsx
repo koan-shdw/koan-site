@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ConvoTurn, FeedItem } from '../types';
 import { Icon } from './icons';
-import { ShareChip } from './ShareChip';
+import { openNote } from '../lib/useReader';
 
 // The one shared card (spec §3.3) — every source renders through this, only
 // the layout container around it changes (§4).
@@ -37,7 +37,7 @@ function withLinks(text: string) {
 
 // format: convo — the body is a transcript; position is the speaker,
 // koan left, claude right, no labels (docs/convo-notes-spec.md)
-function Bubbles({ turns }: { turns: ConvoTurn[] }) {
+export function Bubbles({ turns }: { turns: ConvoTurn[] }) {
   return (
     <div className="turns">
       {turns.map((t, i) => (
@@ -51,16 +51,8 @@ function Bubbles({ turns }: { turns: ConvoTurn[] }) {
 
 const CONVO_CLAMP = 8; // turns shown before 'more' in feed/lane modes
 
-export function FeedCard({
-  item,
-  tile = false,
-  full = false, // a note's own page: opens fully expanded, no page link
-}: {
-  item: FeedItem;
-  tile?: boolean;
-  full?: boolean;
-}) {
-  const [expanded, setExpanded] = useState(full);
+export function FeedCard({ item, tile = false }: { item: FeedItem; tile?: boolean }) {
+  const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
   const [ja, setJa] = useState(false);
   const bodyRef = useRef<HTMLParagraphElement>(null);
@@ -70,26 +62,41 @@ export function FeedCard({
   const body = ja && item.bodyJa ? item.bodyJa : item.body;
   const convo = ja && item.convoJa ? item.convoJa : item.convo;
 
+  // notes have no external home: they open in the reader (user decision
+  // 2026-12-20), never inside the grid. In-app nav stays on the hash; the
+  // canonical /note/<slug>/ URL travels via the reader's share chip
+  // (docs/note-share-pages-spec.md §3, §6)
+  const noteSlug =
+    !item.link && item.source === 'claude' ? item.id.replace(/^post-/, '') : null;
+  const readHref = noteSlug ? `#/note/${encodeURIComponent(noteSlug)}` : null;
+  const read = () => noteSlug && openNote(noteSlug, ja);
+  // a plain click opens the reader in place; ctrl/cmd/middle click keeps
+  // the browser's own new-tab behaviour on the real link
+  const onReadLink = (e: React.MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    read();
+  };
+
   // whole card is the click target (docs/focus-ui-spec.md §4): out to the
-  // source where one exists; notes/convos toggle expansion. Inner links and
-  // buttons keep priority.
+  // source where one exists; notes open the reader; other text toggles
+  // expansion. Inner links and buttons keep priority.
   const onCard = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('a, button')) return;
     if (item.link) window.open(item.link, '_blank', 'noopener');
+    else if (noteSlug) read();
     else setExpanded((v) => !v);
   };
   const cardHint = item.link
     ? `click = open on ${SOURCE_NAME[item.source]}`
-    : expanded
-      ? 'click = fold it back'
-      : 'click = read the whole thing';
-
-  // notes have no external home — they link to their own page instead.
-  // In-app nav stays on the hash (instant); the canonical /note/<slug>/ URL
-  // travels via the share chip only (docs/note-share-pages-spec.md §3, §6)
-  const noteSlug =
-    !item.link && item.source === 'claude' ? item.id.replace(/^post-/, '') : null;
-  const pageHref = !full && noteSlug ? `#/note/${noteSlug}` : null;
+    : noteSlug || !expanded
+      ? 'click = read the whole thing'
+      : 'click = fold it back';
+  const readLink = readHref && (
+    <a className="card-link" href={readHref} onClick={onReadLink} title="read the whole thing">
+      read →
+    </a>
+  );
 
   // Clamp detection must track layout width (view modes reflow cards).
   // Lives above the tile branch: hooks must run on every render path.
@@ -115,6 +122,7 @@ export function FeedCard({
         className={`card tile src-${item.source} ${convo ? 'convo tt' : hasMedia ? 'tm' : 'tt'} ${expanded ? 'open' : ''}`}
         onClick={onCard}
         title={cardHint}
+        data-note={noteSlug ?? undefined}
       >
         {hasMedia && <img className="tile-img" src={item.media![0]} alt="" loading="lazy" />}
         {hasMedia && <div className="tile-scrim" />}
@@ -142,7 +150,7 @@ export function FeedCard({
             !hasMedia && <p className={`tile-body ${big ? 'big' : ''}`}>{body}</p>
           )}
         </div>
-        {(item.tags?.length || item.link || pageHref) && (
+        {(item.tags?.length || item.link || readLink) && (
           <div className="tile-foot">
             {item.tags?.slice(0, 3).map((t) => (
               <span key={t} className="tag">
@@ -160,11 +168,7 @@ export function FeedCard({
                 open ↗
               </a>
             )}
-            {pageHref && (
-              <a className="card-link" href={pageHref} title="its own page — share this note">
-                page ↗
-              </a>
-            )}
+            {readLink}
           </div>
         )}
       </article>
@@ -177,7 +181,12 @@ export function FeedCard({
   const hasMedia = Boolean(item.media?.length);
   const big = !hasMedia && body.length < 130;
   return (
-    <article className={`card post src-${item.source}`} onClick={onCard} title={cardHint}>
+    <article
+      className={`card post src-${item.source}`}
+      onClick={onCard}
+      title={cardHint}
+      data-note={noteSlug ?? undefined}
+    >
       <div className="card-top">
         <span className="src-name">
           <Icon name={item.source} size={14} />
@@ -208,17 +217,22 @@ export function FeedCard({
         <>
           <div className="convo-post">
             {title && <h3 className="post-sq-title">{title}</h3>}
-            <Bubbles turns={expanded ? convo : convo.slice(0, CONVO_CLAMP)} />
+            <Bubbles turns={expanded && !noteSlug ? convo : convo.slice(0, CONVO_CLAMP)} />
           </div>
-          {convo.length > CONVO_CLAMP && (
-            <button
-              className="card-more"
-              onClick={() => setExpanded((v) => !v)}
-              title={expanded ? 'collapse' : 'read the whole thing'}
-            >
-              {expanded ? 'less ▴' : 'more ▾'}
-            </button>
-          )}
+          {convo.length > CONVO_CLAMP &&
+            (noteSlug ? (
+              <button className="card-more" onClick={read} title="read the whole thing">
+                more →
+              </button>
+            ) : (
+              <button
+                className="card-more"
+                onClick={() => setExpanded((v) => !v)}
+                title={expanded ? 'collapse' : 'read the whole thing'}
+              >
+                {expanded ? 'less ▴' : 'more ▾'}
+              </button>
+            ))}
         </>
       ) : hasMedia ? (
         <>
@@ -269,7 +283,7 @@ export function FeedCard({
         </>
       )}
 
-      {(item.tags?.length || item.link || pageHref || (expanded && !full && noteSlug)) && (
+      {(item.tags?.length || item.link || readLink) && (
         <div className="card-foot">
           {item.tags?.map((t) => (
             <span key={t} className="tag">
@@ -281,12 +295,7 @@ export function FeedCard({
               open ↗
             </a>
           )}
-          {pageHref && (
-            <a className="card-link" href={pageHref} title="its own page — share this note">
-              page ↗
-            </a>
-          )}
-          {expanded && !full && noteSlug && <ShareChip slug={noteSlug} />}
+          {readLink}
         </div>
       )}
     </article>
