@@ -1216,12 +1216,13 @@ main {
   line-height: 1.6;
 }
 
-/* grid: a convo stands two tiles high. contain: size zeroes its intrinsic
-   height so stretch fills exactly two tracks — content must never inflate
-   the neighbouring rows */
+/* grid: a convo stands two tiles high. The height comes from its own width
+   (1:2), not from square neighbours: the stream can be all convos
+   (user decision 2026-12-20). contain: size keeps content from inflating
+   the rows */
 .card.tile.convo {
   grid-row: span 2;
-  aspect-ratio: auto;
+  aspect-ratio: 1 / 2;
   contain: size;
 }
 
@@ -1474,6 +1475,7 @@ main {
   }
   .card.tile.convo {
     grid-row: auto; /* single column: content-sized, capped, no span */
+    aspect-ratio: auto;
     contain: none;
     max-height: 640px;
   }
