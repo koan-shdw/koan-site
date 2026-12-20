@@ -23,6 +23,7 @@ export const SOCIALS = [
   { icon: 'instagram', label: 'shdw.gallery', href: 'https://instagram.com/shdw.gallery', hint: 'the gallery ig' },
   { icon: 'x', label: 'x', href: 'https://x.com/koan_shdw', hint: '@koan_shdw' },
   { icon: 'youtube', label: 'youtube', href: 'https://youtube.com/@koan_shdw', hint: '@koan_shdw' },
+  { icon: 'discord', label: 'discord', href: 'https://discord.gg/waRNx3UmcS', hint: 'join the discord' },
   { icon: 'github', label: 'github', href: 'https://github.com/koan-shdw', hint: 'the tools' },
 ];
 
