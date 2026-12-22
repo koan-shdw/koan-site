@@ -59,7 +59,6 @@ const PROJECT_DESC = {
   'VIDEO-DANCER': 'Desktop AI video generation creative suite.',
   'KOAN-ANSI': 'Small ANSI art generator. Image and video in, BBS art out.',
   'KOAN-IMG': 'AI image curation tool. Search your own archive by meaning.',
-  'SPRITE-DANCER': 'AI sprite generator. One character in, a full moveset out.',
   'ghidorah': 'Multi-model, multi-headed harness built on Hermes. Designed to make apps.',
 };
 
